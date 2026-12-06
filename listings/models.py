@@ -71,7 +71,7 @@ class Animal(models.Model):
     sex = models.CharField(max_length=10, choices=[('male', 'Male'), ('female', 'Female'), ('unknown', 'Unknown')], default='unknown')
     birth_date = models.DateField(null=True, blank=True)
     litter = models.ForeignKey(Litter, on_delete=models.PROTECT, null=True, blank=True, related_name='animals')
-    microchip = models.CharField(max_length=15, unique=True, null=True, blank=True, validators=[RegexValidator(r'^\d{15}$', 'Use 15 digits.')])
+    microchip = models.CharField(max_length=15, unique=True, null=True, blank=True, validators=[RegexValidator(r'^[0-9]{15}$', 'Use 15 digits.')])
     passport_number = models.CharField(max_length=80, blank=True)
     chipped_on = models.DateField(null=True, blank=True)
     vet_clinic = models.CharField(max_length=160, blank=True)

@@ -14,7 +14,9 @@ class APIError(Exception):
 
 
 def failure(message, status=400, code='invalid', fields=None):
-    return JsonResponse({'code': code, 'message': message, 'field_errors': fields or {}}, status=status)
+    response = JsonResponse({'code': code, 'message': message, 'field_errors': fields or {}}, status=status)
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 def csrf_failure(request, reason=''):

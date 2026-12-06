@@ -13,7 +13,9 @@ from .services import invalidate, submit_listing
 
 
 def own_listing(user, pk):
-    return get_object_or_404(Listing.objects.select_for_update().select_related('animal', 'seller'), pk=pk, seller__owner=user)
+    found = get_object_or_404(Listing, pk=pk, seller__owner=user)
+    SellerProfile.objects.select_for_update().get(pk=found.seller_id)
+    return get_object_or_404(Listing.objects.select_for_update(of=('self',)).select_related('animal', 'seller'), pk=pk, seller__owner=user)
 
 
 def draft_data(instance, data, fields):
@@ -54,7 +56,13 @@ def public_detail(request, pk):
 @api(['GET'])
 def home(request):
     qs = Listing.objects.public().with_details().order_by('-published_at', '-pk')
+    from sellers.views import seller_data
+    recently_viewed = []
+    if request.user.is_authenticated:
+        recently_viewed = [listing_data(item) for item in qs.filter(recentview__user=request.user).order_by('-recentview__viewed_at', '-pk')[:4]]
     return {'count': qs.count(), 'newest': [listing_data(item) for item in qs[:8]],
+            'recently_viewed': recently_viewed,
+            'sellers': [seller_data(seller) for seller in SellerProfile.objects.filter(status='approved', owner__is_active=True).order_by('-verified_at', '-pk')[:3]],
             'species_counts': list(qs.order_by().values('animal__species').annotate(count=Count('pk')))}
 
 
@@ -114,6 +122,8 @@ def availability(request, pk):
         listing = own_listing(request.user, pk)
         if listing.status != 'published':
             raise APIError('Only published offers have availability transitions.', 409, 'conflict')
+        if value == listing.availability:
+            return {'availability': listing.availability}
         if listing.availability == 'found_home' and value != 'found_home':
             raise APIError('Closed offers must be resubmitted for review.', 409, 'conflict')
         listing.availability = value
@@ -191,6 +201,8 @@ def health(request, pk, item_id=None):
 def photo(request, pk):
     visible = Q(listing__in=Listing.objects.public())
     if request.user.is_authenticated:
+        from engagement.views import favorite_visible
+        visible |= Q(listing__in=favorite_visible(request.user))
         visible |= Q(listing__seller__owner=request.user)
         if request.user.has_perm('listings.view_listingphoto'):
             visible = Q()

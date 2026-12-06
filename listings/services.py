@@ -60,15 +60,18 @@ def publication_errors(listing):
 
 @transaction.atomic
 def submit_listing(pk, user):
-    listing = Listing.objects.select_for_update().select_related('animal', 'seller__owner').get(pk=pk, seller__owner=user)
-    SellerProfile.objects.select_for_update().get(pk=listing.seller_id)
+    seller_id = Listing.objects.values_list('seller_id', flat=True).get(pk=pk, seller__owner=user)
+    seller = SellerProfile.objects.select_for_update().select_related('owner').get(pk=seller_id)
+    listing = Listing.objects.select_for_update(of=('self',)).select_related('animal').get(pk=pk, seller__owner=user)
+    listing.seller = seller
     if listing.status not in ['draft', 'rejected']:
         raise ValidationError('Only drafts and rejected listings can be submitted.')
     errors = publication_errors(listing)
     if errors:
         raise ValidationError(errors)
+    listing.availability, listing.closed_at = 'available', None
     listing.status = 'pending_review'
-    listing.save(update_fields=['status', 'updated_at'])
+    listing.save(update_fields=['status', 'availability', 'closed_at', 'updated_at'])
     return listing
 
 
@@ -76,8 +79,10 @@ def submit_listing(pk, user):
 def review_listing(pk, reviewer, outcome, reason):
     if not reviewer.has_perm('listings.change_listing'):
         raise ValidationError('Reviewer permission required.')
-    listing = Listing.objects.select_for_update().select_related('animal', 'seller__owner').get(pk=pk)
-    SellerProfile.objects.select_for_update().get(pk=listing.seller_id)
+    seller_id = Listing.objects.values_list('seller_id', flat=True).get(pk=pk)
+    seller = SellerProfile.objects.select_for_update().select_related('owner').get(pk=seller_id)
+    listing = Listing.objects.select_for_update(of=('self',)).select_related('animal').get(pk=pk)
+    listing.seller = seller
     if reviewer.pk == listing.seller.owner_id:
         raise ValidationError('You cannot review your own listing.')
     if listing.status != 'pending_review' or outcome not in ['published', 'rejected'] or not reason.strip():

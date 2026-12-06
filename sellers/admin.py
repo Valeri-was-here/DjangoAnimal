@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from .models import SellerDecision, SellerDocument, SellerProfile
-from .services import review_seller
+from .services import invalidate_seller_listings, review_seller
 
 
 @admin.register(SellerProfile)
@@ -32,6 +32,8 @@ class SellerAdmin(admin.ModelAdmin):
         if change and form.changed_data and obj.status != 'suspended':
             obj.status, obj.verified_at = 'pending', None
         super().save_model(request, obj, form, change)
+        if change and form.changed_data:
+            invalidate_seller_listings(obj)
 
 
 @admin.register(SellerDocument)

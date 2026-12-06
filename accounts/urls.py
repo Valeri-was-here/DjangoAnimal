@@ -11,5 +11,7 @@ urlpatterns = [
     path('auth/verify-email/resend/', views.resend_verification, name='resend-verification'),
     path('me/', views.me, name='me'),
     path('me/password/', views.password_change, name='password-change'),
+    path('me/email/', views.change_email, name='email-change'),
+    path('auth/email-change/confirm/', views.confirm_email_change, name='email-change-confirm'),
     path('me/notification-preferences/', views.preferences, name='notification-preferences'),
 ]

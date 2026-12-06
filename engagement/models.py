@@ -22,7 +22,7 @@ class Follow(models.Model):
 class SavedSearch(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     name = models.CharField(max_length=100)
-    filters = models.JSONField(default=dict)
+    filters = models.JSONField(default=dict, blank=True)
     alerts_enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

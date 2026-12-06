@@ -11,7 +11,7 @@ def parent_data(parent):
 
 
 def litter_data(litter):
-    return {key: getattr(litter, key) for key in ['id', 'name', 'species', 'expected_date', 'birth_date', 'declared_size', 'mother_id', 'father_id']}
+    return {key: getattr(litter, key) for key in ['id', 'seller_id', 'name', 'species', 'expected_date', 'birth_date', 'declared_size', 'mother_id', 'father_id']}
 
 
 def listing_data(listing, *, detail=False, private=False):
@@ -22,7 +22,7 @@ def listing_data(listing, *, detail=False, private=False):
         'id': listing.pk, 'name': animal.name, 'species': animal.species, 'sex': animal.sex,
         'breed': {'id': animal.breed_id, 'name': animal.breed.name} if animal.breed_id else None,
         'birth_date': animal.birth_date, 'age_days': (timezone.localdate() - animal.birth_date).days if animal.birth_date else None,
-        'city': listing.city, 'price': str(listing.price) if listing.price is not None else None,
+        'city': listing.city, 'price': format(listing.price, '.2f') if listing.price is not None else None,
         'price_type': listing.price_type, 'currency': 'EUR', 'availability': listing.availability,
         'available_from': listing.available_from, 'cover_image': photos[0] if photos else None,
         'seller': seller_data(listing.seller), 'published_at': listing.published_at,

@@ -4,6 +4,13 @@ from django.utils import timezone
 from .models import SellerDecision, SellerProfile
 
 
+def invalidate_seller_listings(seller):
+    from django.db.models import F
+    from listings.models import Listing
+    Listing.objects.filter(seller=seller, status__in=['published', 'pending_review']).update(
+        status='draft', version=F('version') + 1, updated_at=timezone.now())
+
+
 @transaction.atomic
 def review_seller(seller_id, reviewer, status, reason):
     if not reviewer.has_perm('sellers.change_sellerprofile'):

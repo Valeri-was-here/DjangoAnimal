@@ -8,6 +8,8 @@ from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.crypto import constant_time_compare
+from django import forms
 from core.api import APIError, api, body, patch_data, validate_form
 from .forms import PreferencesForm, ProfileForm, RegistrationForm
 from .models import User
@@ -130,4 +132,36 @@ def verify_email(request):
 def resend_verification(request):
     if not request.user.email_verified:
         send_verification(request.user)
+    return {'ok': True}
+
+
+@api(['POST'], auth=True, limit=3)
+def change_email(request):
+    data = body(request)
+    email = forms.EmailField().clean(data.get('email')).strip().lower()
+    password = data.get('password')
+    if not isinstance(password, str) or not request.user.check_password(password):
+        raise APIError('Current password is required.', 403, 'reauthentication_required')
+    if User.objects.filter(email__iexact=email).exists():
+        raise APIError('This email is already registered.')
+    token = signing.dumps({'id': request.user.pk, 'old': request.user.email, 'new': email,
+                           'auth_hash': request.user.get_session_auth_hash()}, salt='change-email')
+    send_mail('Confirm your new GavMarket email', f'{settings.FRONTEND_URL}/confirm-email-change/?token={token}', settings.DEFAULT_FROM_EMAIL, [email])
+    return {'message': 'Confirmation instructions have been sent to the new email.'}
+
+
+@api(['POST'], limit=10)
+def confirm_email_change(request):
+    token = body(request).get('token')
+    if not isinstance(token, str):
+        raise APIError('Token is required.')
+    try:
+        payload = signing.loads(token, salt='change-email', max_age=86400)
+        user = User.objects.get(pk=payload['id'], email=payload['old'], is_active=True)
+        if not constant_time_compare(payload['auth_hash'], user.get_session_auth_hash()):
+            raise signing.BadSignature
+    except (signing.BadSignature, User.DoesNotExist, KeyError):
+        raise APIError('Invalid or expired email confirmation link.')
+    user.email, user.email_verified = payload['new'], True
+    user.save(update_fields=['email', 'email_verified'])
     return {'ok': True}

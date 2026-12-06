@@ -60,7 +60,7 @@ class SearchForm(forms.ModelForm):
         model = SavedSearch
         fields = ['name', 'filters', 'alerts_enabled']
     def clean_filters(self):
-        filters = self.cleaned_data['filters']
+        filters = self.cleaned_data.get('filters') or {}
         if not isinstance(filters, dict) or set(filters) - (FILTER_KEYS - {'page'}):
             raise forms.ValidationError('Use supported listing filters without pagination.')
         for key, value in filters.items():

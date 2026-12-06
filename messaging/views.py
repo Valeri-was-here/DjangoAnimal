@@ -43,7 +43,9 @@ def validate_message(data):
 
 
 def append_message(thread, user, text, client_id):
-    if thread.seller.status != 'approved':
+    if not user.email_verified:
+        raise APIError('Verify your email before sending messages.', 403, 'email_unverified')
+    if thread.seller.status != 'approved' or not thread.seller.owner.is_active:
         raise APIError('Seller is currently unavailable.', 409, 'seller_unavailable')
     item, created = Message.objects.get_or_create(conversation=thread, sender=user, client_id=client_id, defaults={'text': text})
     if not created:
@@ -95,7 +97,7 @@ def conversations(request):
             'preferred_visit': data.get('preferred_visit', ''), 'party_description': data.get('party_description', ''),
             'share_buyer_phone': data.get('share_buyer_phone', False),
         })
-        thread = Conversation.objects.select_for_update().select_related('seller__owner', 'buyer', 'listing__animal').get(pk=thread.pk)
+        thread = Conversation.objects.select_for_update(of=('self',)).select_related('seller__owner', 'buyer', 'listing__animal').get(pk=thread.pk)
         item = append_message(thread, request.user, text, client_id)
     return {**thread_data(thread, request.user), 'message': message_data(item)}
 
@@ -108,7 +110,7 @@ def detail(request, pk):
 @api(['GET', 'POST'], auth=True, limit=60)
 def messages(request, pk):
     with transaction.atomic():
-        thread = get_object_or_404(threads(request.user).select_for_update(), pk=pk)
+        thread = get_object_or_404(threads(request.user).select_for_update(of=('self',)), pk=pk)
         if request.method == 'GET':
             return paginate(request, thread.messages.order_by('-id'), message_data)
         text, client_id = validate_message(body(request))
@@ -120,7 +122,7 @@ def messages(request, pk):
 def read(request, pk):
     data = body(request)
     with transaction.atomic():
-        thread = get_object_or_404(threads(request.user).select_for_update(), pk=pk)
+        thread = get_object_or_404(threads(request.user).select_for_update(of=('self',)), pk=pk)
         message_id = data.get('message_id', thread.last_message_id)
         if type(message_id) is not int or (message_id != 0 and not thread.messages.filter(pk=message_id).exists()):
             raise APIError('message_id must belong to this conversation.')

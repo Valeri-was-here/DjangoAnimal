@@ -1,4 +1,8 @@
 from django import forms
+from django.core.files.base import ContentFile
+from io import BytesIO
+from PIL import Image, ImageOps
+from core.storage import validate_image
 from .models import Animal, AnimalDocument, HealthRecord, Listing, ListingPhoto, Litter, ParentAnimal
 
 
@@ -21,6 +25,17 @@ class PhotoForm(forms.ModelForm):
     class Meta:
         model = ListingPhoto
         fields = ['image', 'position']
+
+    def clean_image(self):
+        upload = self.cleaned_data['image']
+        validate_image(upload)
+        # Public photos are re-encoded to strip EXIF, including GPS coordinates.
+        with Image.open(upload) as source:
+            image = ImageOps.exif_transpose(source).convert('RGB')
+            image.thumbnail((2400, 2400))
+            output = BytesIO()
+            image.save(output, 'JPEG', quality=90)
+        return ContentFile(output.getvalue(), name='photo.jpg')
 
 
 class DocumentForm(forms.ModelForm):

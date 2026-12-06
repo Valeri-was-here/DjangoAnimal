@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404
 from core.api import APIError, api, body, paginate, patch_data, validate_form
 from .forms import SellerDocumentForm, SellerForm
 from .models import SellerDocument, SellerProfile
+from .services import invalidate_seller_listings
 
 
 def seller_data(seller):
@@ -45,6 +46,7 @@ def own_seller(request):
             if seller.status != 'suspended':
                 seller.status, seller.verified_at = 'pending', None
             form.save()
+            invalidate_seller_listings(seller)
     if not seller:
         raise APIError('Seller profile not found.', 404, 'not_found')
     return {**seller_data(seller), 'status': seller.status,
@@ -60,6 +62,7 @@ def upload_document(request):
         document = form.save(commit=False)
         document.seller = seller
         document.save()
+        invalidate_seller_listings(seller)
         if seller.status != 'suspended':
             seller.status, seller.verified_at = 'pending', None
             seller.save(update_fields=['status', 'verified_at'])
