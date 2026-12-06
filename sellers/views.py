@@ -17,7 +17,13 @@ def seller_list(request):
 
 @api(['GET'])
 def seller_detail(request, pk):
-    return seller_data(get_object_or_404(SellerProfile, pk=pk, status='approved', owner__is_active=True))
+    from listings.models import Listing
+    from listings.serializers import listing_data, litter_data
+    seller = get_object_or_404(SellerProfile, pk=pk, status='approved', owner__is_active=True)
+    return {**seller_data(seller), 'listing_count': Listing.objects.public().filter(seller=seller).count(),
+            'listings': [listing_data(item) for item in Listing.objects.public().with_details().filter(seller=seller).order_by('-published_at', '-pk')[:12]],
+            'litters': [litter_data(item) for item in seller.litters.filter(animals__listing__in=Listing.objects.public()).distinct()],
+            'following': request.user.is_authenticated and seller.follow_set.filter(user=request.user).exists()}
 
 
 @api(['GET', 'POST', 'PATCH'], auth=True)

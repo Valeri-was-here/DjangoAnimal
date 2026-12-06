@@ -82,6 +82,8 @@ def review_listing(pk, reviewer, outcome, reason):
         raise ValidationError('You cannot review your own listing.')
     if listing.status != 'pending_review' or outcome not in ['published', 'rejected'] or not reason.strip():
         raise ValidationError('A pending listing, outcome and reason are required.')
+    previous_price = listing.published_price
+    was_published = listing.published_at is not None
     if outcome == 'published':
         errors = publication_errors(listing)
         if errors:
@@ -91,4 +93,9 @@ def review_listing(pk, reviewer, outcome, reason):
     listing.status = outcome
     listing.save()
     ListingDecision.objects.create(listing=listing, reviewer=reviewer, version=listing.version, outcome=outcome, reason=reason)
+    if outcome == 'published':
+        from engagement.services import listing_event
+        listing_event(listing, 'updated' if was_published else 'published')
+        if previous_price is not None and listing.price < previous_price:
+            listing_event(listing, 'price_drop', {'previous': str(previous_price), 'current': str(listing.price)})
     return listing

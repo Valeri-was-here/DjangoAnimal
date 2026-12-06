@@ -37,7 +37,8 @@ class SellerAdmin(admin.ModelAdmin):
 @admin.register(SellerDocument)
 class DocumentAdmin(admin.ModelAdmin):
     list_display = ['id', 'seller', 'created_at']
-    readonly_fields = ['seller', 'image', 'created_at', 'download_link']
+    fields = ['seller', 'created_at', 'download_link']
+    readonly_fields = fields
     @admin.display(description='Evidence')
     def download_link(self, obj):
         from django.utils.html import format_html

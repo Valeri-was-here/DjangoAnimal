@@ -10,7 +10,15 @@ from PIL import Image, UnidentifiedImageError
 @deconstructible
 class PrivateStorage(FileSystemStorage):
     def __init__(self):
-        super().__init__(location=settings.PRIVATE_MEDIA_ROOT, base_url=None)
+        super().__init__(base_url=None)
+
+    @property
+    def base_location(self):
+        return settings.PRIVATE_MEDIA_ROOT
+
+    @property
+    def location(self):
+        return str(Path(settings.PRIVATE_MEDIA_ROOT).resolve())
 
     def url(self, name):
         raise ValueError('Private evidence has no public URL.')

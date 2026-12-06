@@ -119,6 +119,9 @@ def availability(request, pk):
         listing.availability = value
         listing.closed_at = timezone.now() if value == 'found_home' else None
         listing.save(update_fields=['availability', 'closed_at', 'updated_at'])
+        if value == 'found_home':
+            from engagement.services import listing_event
+            listing_event(listing, 'found_home')
     return {'availability': listing.availability}
 
 
